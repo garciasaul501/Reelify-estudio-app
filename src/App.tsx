@@ -70,13 +70,15 @@ import {
   RotateCcw,
   TrendingUp,
   UserCheck,
-  AudioLines
+  AudioLines,
+  Clapperboard
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import Studio3DScene, { SubjectPresetId, SceneItem, SceneTransitionId } from './components/Studio3DScene';
 import { AutopilotRevenueHub } from './components/AutopilotRevenueHub';
 import { AvatarStudioPro, SavedAvatarVideoPayload } from './components/AvatarStudioPro';
 import { VoiceLabUltra, VoiceLabTrackPayload } from './components/VoiceLabUltra';
+import { CinemaGalleryStudio, CinemaProjectExportPayload } from './components/CinemaGalleryStudio';
 
 // --- Firestore Error Handling ---
 enum OperationType {
@@ -1959,6 +1961,24 @@ const Sidebar = ({
           </span>
           <span className="text-[10px] font-mono font-extrabold text-cyan-600">
             ULTRA
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('cinema-gallery')}
+          className={`w-full flex items-center justify-between px-4 py-2.5 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${
+            activeTab === 'cinema-gallery'
+              ? 'bg-slate-950 text-amber-300 shadow-md border-2 border-amber-400'
+              : 'hover:bg-amber-50 text-amber-800 border-2 border-amber-400'
+          }`}
+          title="Galería de 1,000 Fotografías IA, Avatares Reales y Director de Cinematografía IA"
+        >
+          <span className="flex items-center gap-2.5">
+            <Clapperboard className="w-4 h-4 shrink-0 text-amber-500" />
+            <span>Galería 1,000 + Cine</span>
+          </span>
+          <span className="text-[10px] font-mono font-extrabold text-amber-700">
+            1,000
           </span>
         </button>
         <button 
@@ -10139,6 +10159,8 @@ export default function App() {
                 ? 'Estudio de Avatares IA + Voz & Comparativa'
                 : activeTab === 'voicelab'
                 ? 'VoiceLab Ultra IA · Voces, Podcast, Doblaje & SFX'
+                : activeTab === 'cinema-gallery'
+                ? 'Galería 1,000 Fotografías IA · Actores Reales & Cinematografía'
                 : activeTab}
             </span>
             {activeTab === 'dashboard' && selectedFolder !== 'all' && (
@@ -10326,6 +10348,14 @@ export default function App() {
                 >
                   <AudioLines className="w-3.5 h-3.5 text-cyan-200" />
                   <span>VoiceLab Ultra (Voces & Doblaje)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('cinema-gallery')}
+                  className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-rose-600 hover:brightness-110 text-slate-950 text-xs font-extrabold flex items-center gap-1.5 whitespace-nowrap shadow-sm cursor-pointer"
+                >
+                  <Clapperboard className="w-3.5 h-3.5" />
+                  <span>Galería 1,000 Fotos + Cine IA</span>
                 </button>
                 <button
                   type="button"
@@ -10538,7 +10568,60 @@ export default function App() {
             )}
           </div>
 
-          {activeTab === 'voicelab' ? (
+          {activeTab === 'cinema-gallery' ? (
+            <CinemaGalleryStudio
+              onExportCinemaProject={async (payload: CinemaProjectExportPayload) => {
+                const totalSec = getTotalScenesDurationSeconds(payload.scenes, '16s');
+                const cinemaProj: VideoProject = {
+                  id: `cinema-proj-${Date.now()}`,
+                  userId: user?.uid || 'guest',
+                  title: payload.title,
+                  prompt: payload.prompt,
+                  folder: 'Cinematografía IA & 1000 Fotos',
+                  scene3dPreset: payload.scenes[0]?.scene3dPreset || 'station',
+                  images: [payload.backdropImageUrl, payload.actorImageUrl],
+                  referenceImage: payload.backdropImageUrl,
+                  script: payload.scenes.map((s, i) => `[Plano ${i + 1}] ${s.description}`).join('\n'),
+                  scenes: payload.scenes,
+                  status: 'completed',
+                  aspectRatio: payload.aspectRatio,
+                  duration: `${totalSec}s`,
+                  ...(payload.videoBlobUrl
+                    ? { videoData: payload.videoBlobUrl, mimeType: 'video/webm' }
+                    : {}),
+                  createdAt: { seconds: Math.floor(Date.now() / 1000) },
+                };
+                await persistVideoProject(cinemaProj);
+                setActiveStudioProject(cinemaProj);
+                setDraftScenes(payload.scenes);
+                setSaveBannerMessage(
+                  `Producción cinematográfica "${payload.title}" (${payload.scenes.length} planos · ${payload.actorName}) guardada en tu biblioteca.`
+                );
+                setTimeout(() => setSaveBannerMessage(null), 5000);
+              }}
+              onOpen3DStageWithScenes={(payload: CinemaProjectExportPayload) => {
+                const totalSec = getTotalScenesDurationSeconds(payload.scenes, '16s');
+                const cinemaProj: VideoProject = {
+                  id: `cinema-stage-${Date.now()}`,
+                  userId: user?.uid || 'guest',
+                  title: payload.title,
+                  prompt: payload.prompt,
+                  folder: 'Cinematografía IA & 1000 Fotos',
+                  scene3dPreset: payload.scenes[0]?.scene3dPreset || 'station',
+                  images: [payload.backdropImageUrl, payload.actorImageUrl],
+                  referenceImage: payload.backdropImageUrl,
+                  scenes: payload.scenes,
+                  status: 'completed',
+                  aspectRatio: payload.aspectRatio,
+                  duration: `${totalSec}s`,
+                  createdAt: { seconds: Math.floor(Date.now() / 1000) },
+                };
+                setActiveStudioProject(cinemaProj);
+                setActive3DSubject(payload.scenes[0]?.scene3dPreset || 'station');
+                setActiveTab('studio3d');
+              }}
+            />
+          ) : activeTab === 'voicelab' ? (
             <VoiceLabUltra
               onOpenAvatarStudio={() => setActiveTab('avatars')}
               onOpenAutopilotPlans={() => setActiveTab('autopilot')}

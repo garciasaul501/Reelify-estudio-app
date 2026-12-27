@@ -2251,6 +2251,108 @@ Devuelve exactamente 7 días de contenido viral + 3 mensajes automáticos de cie
     }
   });
 
+  // 5i. AI Hollywood Cinematography Director (gemini-helium Interactions API -> structured shot list + dialogue)
+  app.post('/api/ai/cinema-director', async (req, res) => {
+    const body = req.body || {};
+    const concept =
+      typeof body.concept === 'string' && body.concept.trim()
+        ? body.concept.trim().slice(0, 350)
+        : 'Escena cinematográfica épica presentando un lanzamiento tecnológico de lujo';
+    const actorName =
+      typeof body.actorName === 'string' && body.actorName.trim()
+        ? body.actorName.trim().slice(0, 60)
+        : 'Elena Vance';
+    const actorRole =
+      typeof body.actorRole === 'string' && body.actorRole.trim()
+        ? body.actorRole.trim().slice(0, 80)
+        : 'Actriz Protagonista Cine Neo-Noir';
+    const backdropTitle =
+      typeof body.backdropTitle === 'string' && body.backdropTitle.trim()
+        ? body.backdropTitle.trim().slice(0, 120)
+        : 'Tokyo Cyberpunk Neon Rain';
+    const cameraStyle =
+      typeof body.cameraStyle === 'string' && body.cameraStyle.trim()
+        ? body.cameraStyle.trim().slice(0, 80)
+        : 'ARRI Alexa 35 · 50mm Anamorphic';
+    const colorLut =
+      typeof body.colorLut === 'string' && body.colorLut.trim()
+        ? body.colorLut.trim().slice(0, 60)
+        : 'Kodak 2383 Teal & Amber';
+
+    const ai = getAiClient();
+    if (!ai) {
+      return res.status(503).json({
+        error: 'Gemini API key is not configured on the server. Check Settings > Secrets.',
+      });
+    }
+
+    try {
+      const interaction = await ai.interactions.create({
+        model: 'gemini-helium',
+        system_instruction:
+          'Eres un Director de Fotografía ganador del Óscar (estilo Roger Deakins y Greig Fraser). Diseña escenas cinematográficas ultra realistas en español con movimientos de cámara precisos, iluminación profesional, diálogo impactante para el actor y 4 planos listos para rodaje y edición multi-escena.',
+        input: `Crea una secuencia cinematográfica de 4 planos protagonizada por el actor real "${actorName}" (${actorRole}) en la locación "${backdropTitle}". Cámara: ${cameraStyle}. Color LUT: ${colorLut}. Idea del director: "${concept}". Devuelve estrictamente JSON.`,
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: {
+            type: 'object',
+            properties: {
+              filmTitle: { type: 'string' },
+              logline: { type: 'string' },
+              actorDialogue: { type: 'string' },
+              lightingSetup: { type: 'string' },
+              shots: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    shotLabel: { type: 'string' },
+                    cameraMove: { type: 'string' },
+                    lens: { type: 'string' },
+                    visualAction: { type: 'string' },
+                    subtitleCue: { type: 'string' },
+                    durationSec: { type: 'number' },
+                  },
+                  required: ['shotLabel', 'cameraMove', 'lens', 'visualAction', 'subtitleCue', 'durationSec'],
+                },
+              },
+            },
+            required: ['filmTitle', 'logline', 'actorDialogue', 'lightingSetup', 'shots'],
+          },
+        },
+        generation_config: { thinking_level: 'low' },
+        store: false,
+      });
+
+      const parsed = JSON.parse(interaction.output_text?.trim() || '{}');
+      if (!Array.isArray(parsed.shots) || parsed.shots.length === 0) {
+        return res.status(502).json({ error: 'El director cinematográfico IA no devolvió planos válidos.' });
+      }
+
+      return res.json({
+        success: true,
+        filmTitle: String(parsed.filmTitle || `${actorName} · ${backdropTitle}`).slice(0, 90),
+        logline: String(parsed.logline || concept).slice(0, 220),
+        actorDialogue: String(parsed.actorDialogue || '').slice(0, 600),
+        lightingSetup: String(parsed.lightingSetup || 'Rembrandt rim light + atmospheric haze').slice(0, 220),
+        shots: parsed.shots.slice(0, 6).map((sh: any) => ({
+          shotLabel: String(sh.shotLabel || 'PLANO MAESTRO').slice(0, 48),
+          cameraMove: String(sh.cameraMove || 'Dolly Push-In').slice(0, 48),
+          lens: String(sh.lens || '50mm Anamorphic f/1.4').slice(0, 48),
+          visualAction: String(sh.visualAction || concept).slice(0, 260),
+          subtitleCue: String(sh.subtitleCue || '').slice(0, 110),
+          durationSec: Math.max(2, Math.min(8, Number(sh.durationSec) || 4)),
+        })),
+      });
+    } catch (err: any) {
+      console.error('Cinema Director AI error:', err?.message || err);
+      return res.status(500).json({
+        error: err?.message || 'Error al dirigir la escena cinematográfica con IA.',
+      });
+    }
+  });
+
   app.get('/api/paypal/config', (_req, res) => {
     const clientId = process.env.PAYPAL_CLIENT_ID?.trim() || '';
     const hasSecret = Boolean(process.env.PAYPAL_CLIENT_SECRET?.trim());
@@ -2699,10 +2801,59 @@ Devuelve exactamente 7 días de contenido viral + 3 mensajes automáticos de cie
   });
 
   if (!isProduction) {
+    // Serve a zero-WebSocket /@vite/client shim while HMR is disabled so styles and
+    // modules mount cleanly without opening a failing wss://...:24678 connection.
+    app.get('/@vite/client', (_req, res) => {
+      res.type('application/javascript').send(`
+const sheetsMap = new Map();
+export function updateStyle(id, content) {
+  let style = sheetsMap.get(id);
+  if (!style) {
+    style = document.createElement('style');
+    style.setAttribute('type', 'text/css');
+    style.setAttribute('data-vite-dev-id', id);
+    style.textContent = content;
+    document.head.appendChild(style);
+    sheetsMap.set(id, style);
+  } else {
+    style.textContent = content;
+  }
+}
+export function removeStyle(id) {
+  const style = sheetsMap.get(id);
+  if (style) {
+    document.head.removeChild(style);
+    sheetsMap.delete(id);
+  }
+}
+export function createHotContext() {
+  const noop = () => {};
+  return {
+    data: {},
+    accept: noop,
+    acceptExports: noop,
+    dispose: noop,
+    prune: noop,
+    invalidate: noop,
+    on: noop,
+    off: noop,
+    send: noop,
+  };
+}
+export function injectQuery(url, queryToInject) {
+  if (!url || !queryToInject) return url;
+  const sep = url.includes('?') ? '&' : '?';
+  return url + sep + queryToInject;
+}
+export class ErrorOverlay extends HTMLElement {}
+`);
+    });
+
     const vitePromise = createViteServer({
       server: {
         middlewareMode: true,
         hmr: false,
+        ws: false,
         watch: null,
       },
       appType: 'spa',
