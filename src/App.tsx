@@ -69,12 +69,14 @@ import {
   RotateCw,
   RotateCcw,
   TrendingUp,
-  UserCheck
+  UserCheck,
+  AudioLines
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import Studio3DScene, { SubjectPresetId, SceneItem, SceneTransitionId } from './components/Studio3DScene';
 import { AutopilotRevenueHub } from './components/AutopilotRevenueHub';
 import { AvatarStudioPro, SavedAvatarVideoPayload } from './components/AvatarStudioPro';
+import { VoiceLabUltra, VoiceLabTrackPayload } from './components/VoiceLabUltra';
 
 // --- Firestore Error Handling ---
 enum OperationType {
@@ -1939,6 +1941,24 @@ const Sidebar = ({
           </span>
           <span className="text-[10px] font-mono font-extrabold text-fuchsia-600">
             PRO
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('voicelab')}
+          className={`w-full flex items-center justify-between px-4 py-2.5 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${
+            activeTab === 'voicelab'
+              ? 'bg-slate-950 text-cyan-300 shadow-md border-2 border-cyan-400'
+              : 'hover:bg-cyan-50 text-indigo-700 border-2 border-cyan-300'
+          }`}
+          title="VoiceLab Ultra IA: Diseño de Voz, Podcasts Multi-Voz, Doblaje en 10 Idiomas, SFX y Masterización"
+        >
+          <span className="flex items-center gap-2.5">
+            <AudioLines className="w-4 h-4 shrink-0 text-cyan-500" />
+            <span>VoiceLab Ultra IA</span>
+          </span>
+          <span className="text-[10px] font-mono font-extrabold text-cyan-600">
+            ULTRA
           </span>
         </button>
         <button 
@@ -10117,6 +10137,8 @@ export default function App() {
                 ? 'Piloto Automático de Ingresos'
                 : activeTab === 'avatars'
                 ? 'Estudio de Avatares IA + Voz & Comparativa'
+                : activeTab === 'voicelab'
+                ? 'VoiceLab Ultra IA · Voces, Podcast, Doblaje & SFX'
                 : activeTab}
             </span>
             {activeTab === 'dashboard' && selectedFolder !== 'all' && (
@@ -10295,7 +10317,15 @@ export default function App() {
                   className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-fuchsia-600 to-indigo-600 hover:from-fuchsia-500 hover:to-indigo-500 text-white text-xs font-extrabold flex items-center gap-1.5 whitespace-nowrap shadow-sm cursor-pointer"
                 >
                   <UserCheck className="w-3.5 h-3.5 text-cyan-200" />
-                  <span>Avatares IA + Voz + Comparativa</span>
+                  <span>Avatares IA + Voz</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('voicelab')}
+                  className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-cyan-600 to-indigo-700 hover:from-cyan-500 hover:to-indigo-600 text-white text-xs font-extrabold flex items-center gap-1.5 whitespace-nowrap shadow-sm cursor-pointer"
+                >
+                  <AudioLines className="w-3.5 h-3.5 text-cyan-200" />
+                  <span>VoiceLab Ultra (Voces & Doblaje)</span>
                 </button>
                 <button
                   type="button"
@@ -10508,7 +10538,24 @@ export default function App() {
             )}
           </div>
 
-          {activeTab === 'avatars' ? (
+          {activeTab === 'voicelab' ? (
+            <VoiceLabUltra
+              onOpenAvatarStudio={() => setActiveTab('avatars')}
+              onOpenAutopilotPlans={() => setActiveTab('autopilot')}
+              onSendAudioTo3DStage={(track: VoiceLabTrackPayload) => {
+                setActiveMp3Track({
+                  title: track.title,
+                  audioUrl: track.url,
+                  lyrics: track.sourceLabel,
+                });
+                setSaveBannerMessage(
+                  `Pista "${track.title}" cargada en el Escenario 3D Cinema Stage lista para reproducir y grabar.`
+                );
+                setTimeout(() => setSaveBannerMessage(null), 5000);
+                setActiveTab('studio3d');
+              }}
+            />
+          ) : activeTab === 'avatars' ? (
             <AvatarStudioPro
               onOpenAutopilotPlans={() => setActiveTab('autopilot')}
               onSaveAvatarToLibrary={async (payload: SavedAvatarVideoPayload) => {

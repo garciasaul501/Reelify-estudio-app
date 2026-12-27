@@ -1866,6 +1866,391 @@ Devuelve exactamente 7 días de contenido viral + 3 mensajes automáticos de cie
     }
   });
 
+  // 5e. VoiceLab Ultra — Voice Design & Expressive Acting Studio (gemini-3.8-flash-tts via v1beta audioAi)
+  app.post('/api/ai/voicelab-design', async (req, res) => {
+    const body = req.body || {};
+    const rawText = typeof body.text === 'string' ? body.text.trim() : '';
+    if (!rawText) {
+      return res.status(400).json({ error: 'Escribe el guion o texto para diseñar y generar la voz.' });
+    }
+    const text = rawText.slice(0, 1800);
+    const allowedVoices = new Set(['Kore', 'Puck', 'Charon', 'Fenrir', 'Zephyr']);
+    const voice = typeof body.voice === 'string' && allowedVoices.has(body.voice) ? body.voice : 'Kore';
+    const language =
+      typeof body.language === 'string' && body.language.trim()
+        ? body.language.trim().slice(0, 16)
+        : 'es-US';
+    const voiceDesignPrompt =
+      typeof body.voiceDesignPrompt === 'string' && body.voiceDesignPrompt.trim()
+        ? body.voiceDesignPrompt.trim().slice(0, 260)
+        : 'Warm, studio-grade cinematic narrator with expressive pacing';
+    const modelChoice = body.engine === 'lite' ? 'gemini-3.8-flash-lite-tts' : 'gemini-3.8-flash-tts';
+
+    const client = audioAi || getLiveAiClient();
+    if (!client) {
+      return res.status(503).json({
+        error: 'Gemini API key is not configured on the server. Check Settings > Secrets.',
+      });
+    }
+
+    try {
+      const interaction = await client.interactions.create({
+        model: modelChoice,
+        input: [
+          {
+            type: 'text',
+            text,
+            annotations: [
+              {
+                type: 'speech_metadata',
+                style: voiceDesignPrompt,
+              },
+            ],
+          },
+        ],
+        response_format: { type: 'audio' },
+        generation_config: {
+          speech_config: [
+            {
+              language,
+              voice,
+            },
+          ],
+        },
+        store: false,
+      });
+
+      const audio = interaction.output_audio;
+      if (!audio?.data) {
+        return res.status(502).json({
+          error: 'El motor de diseño de voz no devolvió audio. Intenta con un texto más corto.',
+        });
+      }
+
+      return res.json({
+        success: true,
+        model: modelChoice,
+        voice,
+        language,
+        mimeType: audio.mime_type || 'audio/wav',
+        audioBase64: audio.data,
+      });
+    } catch (err: any) {
+      console.error('VoiceLab Design TTS error:', err?.message || err);
+      return res.status(500).json({
+        error: err?.message || 'No se pudo sintetizar la voz diseñada con IA.',
+      });
+    }
+  });
+
+  // 5f. VoiceLab Ultra — AI Dual-Speaker Podcast & Screenplay Script Writer (gemini-helium)
+  app.post('/api/ai/voicelab-podcast-script', async (req, res) => {
+    const body = req.body || {};
+    const topic =
+      typeof body.topic === 'string' && body.topic.trim()
+        ? body.topic.trim().slice(0, 300)
+        : 'Cómo multiplicar tus ventas en piloto automático con videos 3D y avatares IA';
+    const speakerA =
+      typeof body.speakerA === 'string' && body.speakerA.trim() ? body.speakerA.trim().slice(0, 32) : 'Alex';
+    const speakerB =
+      typeof body.speakerB === 'string' && body.speakerB.trim() ? body.speakerB.trim().slice(0, 32) : 'Sofia';
+    const languageName =
+      typeof body.languageName === 'string' && body.languageName.trim()
+        ? body.languageName.trim().slice(0, 40)
+        : 'Español latino natural';
+
+    const ai = getAiClient();
+    if (!ai) {
+      return res.status(503).json({
+        error: 'Gemini API key is not configured on the server. Check Settings > Secrets.',
+      });
+    }
+
+    try {
+      const interaction = await ai.interactions.create({
+        model: 'gemini-helium',
+        system_instruction:
+          'Eres un productor élite de podcasts virales y guiones de radio/video. Escribe diálogos súper naturales, dinámicos y humanos entre dos presentadores. Incluye etiquetas expresivas sutiles como <breath>, <laugh> o reacciones naturales |mhm| y |yeah| cuando aporten realismo.',
+        input: `Crea un diálogo viral de podcast de exactamente 4 a 6 turnos cortos (máximo 25 segundos totales de lectura) entre ${speakerA} y ${speakerB} en ${languageName} sobre: "${topic}". Devuelve estrictamente JSON.`,
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: {
+            type: 'object',
+            properties: {
+              title: { type: 'string' },
+              lines: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    speaker: { type: 'string' },
+                    text: { type: 'string' },
+                    style: { type: 'string' },
+                  },
+                  required: ['speaker', 'text', 'style'],
+                },
+              },
+            },
+            required: ['title', 'lines'],
+          },
+        },
+        generation_config: { thinking_level: 'low' },
+        store: false,
+      });
+
+      const parsed = JSON.parse(interaction.output_text?.trim() || '{}');
+      if (!Array.isArray(parsed.lines) || parsed.lines.length === 0) {
+        return res.status(502).json({ error: 'No se generaron líneas de diálogo.' });
+      }
+
+      return res.json({
+        success: true,
+        title: String(parsed.title || topic).slice(0, 90),
+        lines: parsed.lines.slice(0, 8).map((l: any, idx: number) => ({
+          speaker: idx % 2 === 0 ? speakerA : speakerB,
+          text: String(l.text || '').trim(),
+          style: String(l.style || 'Natural, energetic podcast host').trim(),
+        })),
+      });
+    } catch (err: any) {
+      console.error('VoiceLab Podcast Script error:', err?.message || err);
+      return res.status(500).json({
+        error: err?.message || 'Error al redactar el guion de podcast IA.',
+      });
+    }
+  });
+
+  // 5g. VoiceLab Ultra — Dual-Speaker Podcast & Screenplay Synthesis (gemini-3.8-flash-tts)
+  app.post('/api/ai/voicelab-podcast', async (req, res) => {
+    const body = req.body || {};
+    const rawLines = Array.isArray(body.lines) ? body.lines : [];
+    const allowedVoices = new Set(['Kore', 'Puck', 'Charon', 'Fenrir', 'Zephyr']);
+
+    const speakerAName =
+      typeof body.speakerAName === 'string' && body.speakerAName.trim()
+        ? body.speakerAName.trim().slice(0, 32)
+        : 'Alex';
+    const speakerBName =
+      typeof body.speakerBName === 'string' && body.speakerBName.trim()
+        ? body.speakerBName.trim().slice(0, 32)
+        : 'Sofia';
+    const speakerAVoice =
+      typeof body.speakerAVoice === 'string' && allowedVoices.has(body.speakerAVoice)
+        ? body.speakerAVoice
+        : 'Puck';
+    const speakerBVoice =
+      typeof body.speakerBVoice === 'string' && allowedVoices.has(body.speakerBVoice)
+        ? body.speakerBVoice
+        : 'Kore';
+
+    const cleanLines = rawLines
+      .filter((l: any) => l && typeof l.text === 'string' && l.text.trim().length > 0)
+      .slice(0, 10)
+      .map((l: any) => {
+        const spk = String(l.speaker || speakerAName).trim() === speakerBName ? speakerBName : speakerAName;
+        const txt = String(l.text).trim().slice(0, 350);
+        const st =
+          typeof l.style === 'string' && l.style.trim()
+            ? l.style.trim().slice(0, 140)
+            : spk === speakerAName
+            ? 'Enthusiastic, bright podcast host'
+            : 'Warm, articulate co-host';
+        return {
+          type: 'text' as const,
+          text: `${spk}: ${txt}`,
+          annotations: [
+            {
+              type: 'speech_metadata' as const,
+              speaker: spk,
+              style: st,
+            },
+          ],
+        };
+      });
+
+    if (cleanLines.length === 0) {
+      return res.status(400).json({ error: 'Agrega al menos una línea de diálogo para generar el podcast.' });
+    }
+
+    const client = audioAi || getLiveAiClient();
+    if (!client) {
+      return res.status(503).json({
+        error: 'Gemini API key is not configured on the server. Check Settings > Secrets.',
+      });
+    }
+
+    try {
+      const interaction = await client.interactions.create({
+        model: 'gemini-3.8-flash-tts',
+        input: cleanLines,
+        response_format: { type: 'audio' },
+        generation_config: {
+          speech_config: {
+            speakers: [
+              { speaker: speakerAName, voice: speakerAVoice },
+              { speaker: speakerBName, voice: speakerBVoice },
+            ],
+          },
+        } as any,
+        store: false,
+      });
+
+      const audio = interaction.output_audio;
+      if (!audio?.data) {
+        return res.status(502).json({
+          error: 'No se devolvió audio del diálogo multi-voz. Intenta reducir el número de líneas.',
+        });
+      }
+
+      return res.json({
+        success: true,
+        model: 'gemini-3.8-flash-tts',
+        mimeType: audio.mime_type || 'audio/wav',
+        audioBase64: audio.data,
+      });
+    } catch (err: any) {
+      console.error('VoiceLab Multi-Speaker Podcast error:', err?.message || err);
+      return res.status(500).json({
+        error: err?.message || 'No se pudo sintetizar el podcast multi-voz.',
+      });
+    }
+  });
+
+  // 5h. VoiceLab Ultra — AI Auto-Dubbing & Translation (gemini-3.5-transcribe -> gemini-helium -> gemini-3.8-flash-lite-tts)
+  app.post('/api/ai/voicelab-dub', async (req, res) => {
+    const body = req.body || {};
+    const audioBase64 = typeof body.audioBase64 === 'string' ? body.audioBase64.trim() : '';
+    const audioMimeType =
+      typeof body.audioMimeType === 'string' && body.audioMimeType.trim()
+        ? body.audioMimeType.trim().slice(0, 48)
+        : 'audio/webm';
+    const sourceTextInput = typeof body.sourceText === 'string' ? body.sourceText.trim() : '';
+    const targetLanguageCode =
+      typeof body.targetLanguageCode === 'string' && body.targetLanguageCode.trim()
+        ? body.targetLanguageCode.trim().slice(0, 16)
+        : 'en-US';
+    const targetLanguageLabel =
+      typeof body.targetLanguageLabel === 'string' && body.targetLanguageLabel.trim()
+        ? body.targetLanguageLabel.trim().slice(0, 48)
+        : 'English (US)';
+    const allowedVoices = new Set(['Kore', 'Puck', 'Charon', 'Fenrir', 'Zephyr']);
+    const voice = typeof body.voice === 'string' && allowedVoices.has(body.voice) ? body.voice : 'Kore';
+    const style =
+      typeof body.style === 'string' && body.style.trim()
+        ? body.style.trim().slice(0, 140)
+        : 'Natural, expressive dubbing voice matching original speaker energy';
+
+    const ai = getAiClient();
+    const client = audioAi || getLiveAiClient();
+    if (!ai || !client) {
+      return res.status(503).json({
+        error: 'Gemini API key is not configured on the server. Check Settings > Secrets.',
+      });
+    }
+
+    if (!audioBase64 && !sourceTextInput) {
+      return res.status(400).json({ error: 'Graba o sube un audio, o pega un texto original para doblar.' });
+    }
+
+    try {
+      let originalTranscript = sourceTextInput;
+
+      // Step 1: Transcribe uploaded/recorded audio using gemini-3.5-transcribe on v1beta
+      if (audioBase64) {
+        const cleanBase64 = audioBase64.includes(',') ? audioBase64.split(',')[1] : audioBase64;
+        if (cleanBase64.length > 14_000_000) {
+          return res.status(413).json({ error: 'El audio supera el límite de 10 MB para doblaje rápido.' });
+        }
+        const transcribeInteraction = await client.interactions.create({
+          model: 'gemini-3.5-transcribe',
+          input: [
+            {
+              type: 'audio',
+              data: cleanBase64,
+              mime_type: audioMimeType,
+            },
+            {
+              type: 'text',
+              text: 'Transcribe verbatim everything spoken in this audio. Output only the clean spoken transcript without timestamps or notes.',
+            },
+          ],
+          store: false,
+        });
+        const detected = transcribeInteraction.output_text?.trim();
+        if (detected) {
+          originalTranscript = detected;
+        }
+      }
+
+      if (!originalTranscript) {
+        return res.status(422).json({
+          error: 'No se detectó voz clara en el audio. Graba más cerca del micrófono o escribe el texto.',
+        });
+      }
+
+      // Step 2: Translate and adapt for natural lip-sync / dubbing pacing using gemini-helium
+      const translateInteraction = await ai.interactions.create({
+        model: 'gemini-helium',
+        system_instruction:
+          'You are an elite Netflix & YouTube voice dubbing adapter. Translate the spoken script naturally into the target language, keeping similar syllable length, emotion, and conversational flow so it sounds native when spoken aloud. Return ONLY the translated spoken text with no explanations or quotes.',
+        input: `Target language: ${targetLanguageLabel} (${targetLanguageCode}).\nOriginal spoken transcript:\n${originalTranscript.slice(0, 1400)}`,
+        generation_config: { thinking_level: 'low' },
+        store: false,
+      });
+
+      const translatedScript = (translateInteraction.output_text?.trim() || originalTranscript).slice(0, 1400);
+
+      // Step 3: Synthesize dubbed voiceover using gemini-3.8-flash-lite-tts on v1beta
+      const dubInteraction = await client.interactions.create({
+        model: 'gemini-3.8-flash-lite-tts',
+        input: [
+          {
+            type: 'text',
+            text: translatedScript,
+            annotations: [
+              {
+                type: 'speech_metadata',
+                style,
+              },
+            ],
+          },
+        ],
+        response_format: { type: 'audio' },
+        generation_config: {
+          speech_config: [
+            {
+              language: targetLanguageCode,
+              voice,
+            },
+          ],
+        },
+        store: false,
+      });
+
+      const audio = dubInteraction.output_audio;
+      if (!audio?.data) {
+        return res.status(502).json({ error: 'No se pudo sintetizar el doblaje en el idioma destino.' });
+      }
+
+      return res.json({
+        success: true,
+        originalTranscript,
+        translatedScript,
+        targetLanguageCode,
+        targetLanguageLabel,
+        voice,
+        mimeType: audio.mime_type || 'audio/wav',
+        audioBase64: audio.data,
+      });
+    } catch (err: any) {
+      console.error('VoiceLab Auto-Dubbing error:', err?.message || err);
+      return res.status(500).json({
+        error: err?.message || 'Error al realizar el doblaje automático con IA.',
+      });
+    }
+  });
+
   app.get('/api/paypal/config', (_req, res) => {
     const clientId = process.env.PAYPAL_CLIENT_ID?.trim() || '';
     const hasSecret = Boolean(process.env.PAYPAL_CLIENT_SECRET?.trim());
