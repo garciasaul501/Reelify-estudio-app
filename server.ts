@@ -28,6 +28,36 @@ function getAiClient() {
   });
 }
 
+function getLiveAiClient() {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
+    return null;
+  }
+  return new GoogleGenAI({
+    apiKey,
+    apiVersion: 'v1beta',
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
+      },
+    },
+  });
+}
+
+// Dedicated module-scope v1beta audio client for Gemini TTS & audio transcription
+const audioAi =
+  process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'MY_GEMINI_API_KEY'
+    ? new GoogleGenAI({
+        apiKey: process.env.GEMINI_API_KEY,
+        apiVersion: 'v1beta',
+        httpOptions: {
+          headers: {
+            'User-Agent': 'aistudio-build',
+          },
+        },
+      })
+    : null;
+
 const PRESET_CYCLE = ['coupe', 'station', 'drone', 'sculpture', 'protein'] as const;
 type SubjectPreset = (typeof PRESET_CYCLE)[number];
 
@@ -285,7 +315,7 @@ async function startServer() {
 
     try {
       const response = await ai.models.generateContent({
-        model: 'gemini-3.8-flash',
+        model: 'gemini-helium',
         contents: `You are Reelify's AI Video Producer. Create a production-ready multi-scene video script and a storyboard with EXACTLY ${targetCount} distinct scenes for the following prompt: "${prompt}". Target total duration: ${duration}, aspect ratio: ${aspectRatio}. For each scene, also choose the best matching 3D stage environment from: "coupe", "sculpture", "drone", "station", "protein".`,
         config: {
           responseMimeType: 'application/json',
@@ -526,7 +556,7 @@ Devuelve un JSON con:
           : promptText;
 
         const response = await ai.models.generateContent({
-          model: 'gemini-3.8-flash',
+          model: 'gemini-helium',
           contents,
           config: {
             responseMimeType: 'application/json',
@@ -673,7 +703,7 @@ Devuelve JSON con: "title", "transcript", y "scenes" (cada escena con "descripti
         parts.push({ text: analysisPrompt });
 
         const response = await ai.models.generateContent({
-          model: 'gemini-3.8-flash',
+          model: 'gemini-helium',
           contents: { parts },
           config: {
             responseMimeType: 'application/json',
@@ -873,7 +903,7 @@ Devuelve un JSON con:
         parts.push({ text: formulaPrompt });
 
         const response = await ai.models.generateContent({
-          model: 'gemini-3.8-flash',
+          model: 'gemini-helium',
           contents: { parts },
           config: {
             responseMimeType: 'application/json',
@@ -1052,7 +1082,7 @@ Devuelve un JSON en español con:
         });
 
         const response = await ai.models.generateContent({
-          model: 'gemini-3.8-flash',
+          model: 'gemini-helium',
           contents: { parts },
           config: {
             responseMimeType: 'application/json',
@@ -1213,7 +1243,7 @@ Devuelve un JSON en español con:
         }
 
         const response = await ai.models.generateContent({
-          model: 'gemini-3.8-flash',
+          model: 'gemini-helium',
           contents: isMaps
             ? `You are a film location scout for Reelify Video AI. Recommend real filming locations, studios, or scenic backdrops for: "${query}".`
             : `You are a production researcher for Reelify Video AI. Provide up-to-date factual production references and insights for: "${query}".`,
@@ -1495,6 +1525,345 @@ Devuelve un JSON en español con:
 </html>`;
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.send(html);
+  });
+
+  // Server-side protected AUTOMATIC MONTHLY RECURRING PayPal Subscription bridge (cmd="_xclick-subscriptions")
+  // Charges automatically every month (src=1, p3=1, t3=M) directly to the protected merchant account — NO API keys required.
+  app.get('/api/paypal/subscribe', (req, res) => {
+    const planId = typeof req.query.plan === 'string' ? req.query.plan.slice(0, 40) : 'monthly-starter';
+    const planTitle =
+      typeof req.query.name === 'string' && req.query.name.trim()
+        ? req.query.name.trim().slice(0, 110)
+        : 'Membresía Mensual Automática Estudio IA 3D';
+    const amountRaw = Number(req.query.amount);
+    const amountFixed = (Number.isFinite(amountRaw) && amountRaw > 0 ? amountRaw : 9.99).toFixed(2);
+    const tokensRaw = Number(req.query.tokens);
+    const tokensMonthly = Number.isFinite(tokensRaw) && tokensRaw > 0 ? tokensRaw : 150000;
+    const subRef =
+      typeof req.query.ref === 'string' && req.query.ref.trim()
+        ? req.query.ref.trim().slice(0, 80)
+        : `SUB-${Date.now()}`;
+    const appReturnUrl = process.env.APP_URL?.trim() || '';
+
+    const html = `<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="referrer" content="no-referrer" />
+  <title>Activando Suscripción Mensual Automática PayPal...</title>
+  <style>
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #0f172a;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: #f8fafc;
+    }
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 20px;
+      padding: 28px 32px;
+      max-width: 440px;
+      width: 90%;
+      text-align: center;
+      box-shadow: 0 20px 35px -10px rgba(0, 0, 0, 0.45);
+    }
+    .spinner {
+      width: 36px;
+      height: 36px;
+      border: 3px solid #334155;
+      border-top-color: #38bdf8;
+      border-radius: 50%;
+      margin: 0 auto 16px;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .btn {
+      margin-top: 16px;
+      background: #0070e0;
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      padding: 12px 20px;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+      width: 100%;
+    }
+    .sub {
+      font-size: 12px;
+      color: #cbd5e1;
+      margin-top: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="spinner"></div>
+    <h2 style="margin:0 0 6px;font-size:18px;">Suscripción Mensual Automática ($${amountFixed} USD/mes)</h2>
+    <p class="sub">${planTitle.replace(/[<>"']/g, '')} · +${tokensMonthly.toLocaleString()} tokens cada mes · Renovación automática segura vía PayPal</p>
+    <form id="ppSubForm" action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
+      <input type="hidden" name="cmd" value="_xclick-subscriptions" />
+      <input type="hidden" name="business" value="${DEFAULT_PAYPAL_MERCHANT_EMAIL.replace(/[<>"']/g, '')}" />
+      <input type="hidden" name="item_name" value="${planTitle.replace(/[<>"']/g, '')}" />
+      <input type="hidden" name="item_number" value="${planId.replace(/[<>"']/g, '')}-${subRef.replace(/[<>"']/g, '')}" />
+      <input type="hidden" name="a3" value="${amountFixed}" />
+      <input type="hidden" name="p3" value="1" />
+      <input type="hidden" name="t3" value="M" />
+      <input type="hidden" name="src" value="1" />
+      <input type="hidden" name="sra" value="1" />
+      <input type="hidden" name="currency_code" value="USD" />
+      <input type="hidden" name="no_shipping" value="1" />
+      <input type="hidden" name="no_note" value="1" />
+      ${appReturnUrl ? `<input type="hidden" name="return" value="${appReturnUrl.replace(/[<>"']/g, '')}" />` : ''}
+      ${appReturnUrl ? `<input type="hidden" name="cancel_return" value="${appReturnUrl.replace(/[<>"']/g, '')}" />` : ''}
+      <button type="submit" class="btn">Activar Suscripción Mensual ($${amountFixed} USD/mes)</button>
+    </form>
+  </div>
+  <script>
+    setTimeout(function() {
+      var f = document.getElementById('ppSubForm');
+      if (f) f.submit();
+    }, 120);
+  </script>
+</body>
+</html>`;
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.send(html);
+  });
+
+  // 5b. AI 7-Day Automated Sales & Viral Traffic Campaign Generator (gemini-helium via Interactions API)
+  app.post('/api/ai/autopilot-campaign', async (req, res) => {
+    const body = req.body || {};
+    const niche =
+      typeof body.niche === 'string' && body.niche.trim()
+        ? body.niche.trim().slice(0, 240)
+        : 'Creador de videos 3D con Inteligencia Artificial y membresías mensuales';
+    const offerName =
+      typeof body.offerName === 'string' && body.offerName.trim()
+        ? body.offerName.trim().slice(0, 120)
+        : 'Membresía Pro Estudio 3D IA + Comunidad Whop';
+    const monthlyPrice =
+      typeof body.monthlyPrice === 'string' && body.monthlyPrice.trim()
+        ? body.monthlyPrice.trim().slice(0, 30)
+        : '$9.99/mes';
+    const whopUrl = WHOP_TARGET_URL;
+
+    const ai = getAiClient();
+    if (!ai) {
+      return res.status(503).json({
+        error: 'Gemini API key is not configured on the server. Check Settings > Secrets.',
+      });
+    }
+
+    try {
+      const interaction = await ai.interactions.create({
+        model: 'gemini-helium',
+        store: false,
+        system_instruction:
+          'Eres un estratega experto en monetización automatizada de apps SaaS, embudos virales de video corto (TikTok, Instagram Reels, YouTube Shorts) y ventas recurrentes con PayPal y Whop. Responde siempre en español claro, directo y accionable.',
+        input: `Crea una campaña completa de 7 días en piloto automático para generar ingresos recurrentes con esta app.
+Nicho/Tema: "${niche}"
+Oferta principal: "${offerName}" (${monthlyPrice})
+Comunidad gratis de entrada: "${whopUrl}" (+62,500 tokens gratis al registrarse).
+Devuelve exactamente 7 días de contenido viral + 3 mensajes automáticos de cierre para WhatsApp/DM y 3 mejoras estratégicas para maximizar ingresos mensuales automáticos.`,
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: {
+            type: 'object',
+            properties: {
+              strategySummary: { type: 'string' },
+              days: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    dayNumber: { type: 'integer' },
+                    angle: { type: 'string' },
+                    hook: { type: 'string' },
+                    videoPrompt: { type: 'string' },
+                    socialCaption: { type: 'string' },
+                    ctaLine: { type: 'string' },
+                  },
+                  required: ['dayNumber', 'angle', 'hook', 'videoPrompt', 'socialCaption', 'ctaLine'],
+                },
+              },
+              dmScripts: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    title: { type: 'string' },
+                    message: { type: 'string' },
+                  },
+                  required: ['title', 'message'],
+                },
+              },
+              growthActions: {
+                type: 'array',
+                items: { type: 'string' },
+              },
+            },
+            required: ['strategySummary', 'days', 'dmScripts', 'growthActions'],
+          },
+        },
+      });
+
+      const rawText = interaction.output_text?.trim() || '{}';
+      const parsed = JSON.parse(rawText);
+      return res.json({
+        success: true,
+        model: 'gemini-helium',
+        ...parsed,
+      });
+    } catch (err: any) {
+      console.error('Autopilot campaign error:', err?.message || err);
+      return res.status(500).json({
+        error: err?.message || 'No se pudo generar la campaña automatizada con IA.',
+      });
+    }
+  });
+
+  // 5c. Talking Avatar Viral Script Writer (gemini-helium via Interactions API)
+  app.post('/api/ai/avatar-script', async (req, res) => {
+    const body = req.body || {};
+    const topic =
+      typeof body.topic === 'string' && body.topic.trim()
+        ? body.topic.trim().slice(0, 300)
+        : 'Cómo crear videos virales con avatares 3D e inteligencia artificial para vender en automático';
+    const avatarRole =
+      typeof body.avatarRole === 'string' && body.avatarRole.trim()
+        ? body.avatarRole.trim().slice(0, 80)
+        : 'Presentador comercial profesional';
+    const tone =
+      typeof body.tone === 'string' && body.tone.trim()
+        ? body.tone.trim().slice(0, 60)
+        : 'Enérgico, persuasivo y viral';
+
+    const ai = getAiClient();
+    if (!ai) {
+      return res.status(503).json({
+        error: 'Gemini API key is not configured on the server. Check Settings > Secrets.',
+      });
+    }
+
+    try {
+      const interaction = await ai.interactions.create({
+        model: 'gemini-helium',
+        store: false,
+        system_instruction:
+          'Eres un director de guiones virales para videos de avatares hablantes (estilo HeyGen, TikTok y Reels). Escribe guiones breves, naturales y listos para ser locutados en voz alta en español (entre 35 y 65 palabras, sin acotaciones entre corchetes ni emojis dentro del texto hablado).',
+        input: `Escribe un guion hablado de alto impacto para un avatar presentador (${avatarRole}) con tono ${tone} sobre este tema: "${topic}". Incluye un llamado a la acción final hacia la comunidad gratuita whop.com/@saulmente.`,
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: {
+            type: 'object',
+            properties: {
+              title: { type: 'string' },
+              spokenScript: { type: 'string' },
+              hookHeadline: { type: 'string' },
+              hashtags: { type: 'string' },
+            },
+            required: ['title', 'spokenScript', 'hookHeadline', 'hashtags'],
+          },
+        },
+      });
+
+      const parsed = JSON.parse(interaction.output_text?.trim() || '{}');
+      return res.json({
+        success: true,
+        model: 'gemini-helium',
+        ...parsed,
+      });
+    } catch (err: any) {
+      console.error('Avatar script error:', err?.message || err);
+      return res.status(500).json({
+        error: err?.message || 'No se pudo redactar el guion del avatar con IA.',
+      });
+    }
+  });
+
+  // 5d. Real Neural Voiceover TTS for Talking Avatars (gemini-3.8-flash-lite-tts via v1beta audioAi)
+  app.post('/api/ai/avatar-tts', async (req, res) => {
+    const body = req.body || {};
+    const rawText = typeof body.text === 'string' ? body.text.trim() : '';
+    if (!rawText) {
+      return res.status(400).json({ error: 'Escribe un guion antes de generar la voz del avatar.' });
+    }
+    const text = rawText.slice(0, 1000);
+    const allowedVoices = new Set(['Kore', 'Puck', 'Charon', 'Fenrir', 'Zephyr']);
+    const voice =
+      typeof body.voice === 'string' && allowedVoices.has(body.voice) ? body.voice : 'Kore';
+    const language =
+      typeof body.language === 'string' && body.language.trim()
+        ? body.language.trim().slice(0, 12)
+        : 'es-US';
+    const style =
+      typeof body.style === 'string' && body.style.trim()
+        ? body.style.trim().slice(0, 120)
+        : 'Clear, engaging, natural studio presenter';
+
+    const client = audioAi || getLiveAiClient();
+    if (!client) {
+      return res.status(503).json({
+        error: 'Gemini API key is not configured on the server. Check Settings > Secrets.',
+      });
+    }
+
+    try {
+      const interaction = await client.interactions.create({
+        model: 'gemini-3.8-flash-lite-tts',
+        input: [
+          {
+            type: 'text',
+            text,
+            annotations: [
+              {
+                type: 'speech_metadata',
+                style,
+              },
+            ],
+          },
+        ],
+        response_format: { type: 'audio' },
+        generation_config: {
+          speech_config: [
+            {
+              language,
+              voice,
+            },
+          ],
+        },
+        store: false,
+      });
+
+      const audio = interaction.output_audio;
+      if (!audio?.data) {
+        return res.status(502).json({
+          error: 'El motor de voz IA no devolvió audio. Intenta de nuevo con un texto más breve.',
+        });
+      }
+
+      return res.json({
+        success: true,
+        model: 'gemini-3.8-flash-lite-tts',
+        voice,
+        mimeType: audio.mime_type || 'audio/wav',
+        audioBase64: audio.data,
+      });
+    } catch (err: any) {
+      console.error('Avatar TTS error:', err?.message || err);
+      return res.status(500).json({
+        error: err?.message || 'Error al generar la voz neuronal con IA.',
+      });
+    }
   });
 
   app.get('/api/paypal/config', (_req, res) => {
@@ -1847,11 +2216,11 @@ Devuelve un JSON en español con:
     });
   });
 
-  // 6. Real-Time Voice Director WebSocket Proxy (/live -> gemini-3.8-live)
+  // 6. Real-Time Voice Director WebSocket Proxy (/live -> gemini-4-live)
   const wss = new WebSocketServer({ server: httpServer, path: '/live' });
 
   wss.on('connection', async (ws: WebSocket) => {
-    const ai = getAiClient();
+    const ai = getLiveAiClient();
     if (!ai) {
       ws.send(
         JSON.stringify({
@@ -1867,7 +2236,7 @@ Devuelve un JSON en español con:
 
     try {
       session = await ai.live.connect({
-        model: 'gemini-3.8-live',
+        model: 'gemini-4-live',
         config: {
           responseModalities: [Modality.AUDIO],
           systemInstruction: {

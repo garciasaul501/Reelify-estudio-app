@@ -67,10 +67,14 @@ import {
   Car,
   GripVertical,
   RotateCw,
-  RotateCcw
+  RotateCcw,
+  TrendingUp,
+  UserCheck
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import Studio3DScene, { SubjectPresetId, SceneItem, SceneTransitionId } from './components/Studio3DScene';
+import { AutopilotRevenueHub } from './components/AutopilotRevenueHub';
+import { AvatarStudioPro, SavedAvatarVideoPayload } from './components/AvatarStudioPro';
 
 // --- Firestore Error Handling ---
 enum OperationType {
@@ -1899,6 +1903,42 @@ const Sidebar = ({
           </span>
           <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-mono font-extrabold">
             62.5K+
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('autopilot')}
+          className={`w-full flex items-center justify-between px-4 py-2.5 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${
+            activeTab === 'autopilot'
+              ? 'bg-slate-950 text-cyan-300 shadow-md border-2 border-cyan-400'
+              : 'hover:bg-emerald-50 text-emerald-700 border-2 border-emerald-400'
+          }`}
+          title="Suscripciones mensuales automáticas PayPal, enlace viral de referidos y campaña IA de 7 días"
+        >
+          <span className="flex items-center gap-2.5">
+            <TrendingUp className="w-4 h-4 shrink-0 text-emerald-500" />
+            <span>Piloto Automático</span>
+          </span>
+          <span className="text-[10px] font-mono font-extrabold text-emerald-600">
+            Mensual
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('avatars')}
+          className={`w-full flex items-center justify-between px-4 py-2.5 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${
+            activeTab === 'avatars'
+              ? 'bg-slate-950 text-fuchsia-300 shadow-md border-2 border-fuchsia-400'
+              : 'hover:bg-fuchsia-50 text-fuchsia-700 border-2 border-fuchsia-300'
+          }`}
+          title="Avatares Presentadores IA fotorrealistas con Voz Neuronal Gemini y Subtítulos Virales"
+        >
+          <span className="flex items-center gap-2.5">
+            <UserCheck className="w-4 h-4 shrink-0 text-fuchsia-500" />
+            <span>Avatares IA + Voz</span>
+          </span>
+          <span className="text-[10px] font-mono font-extrabold text-fuchsia-600">
+            PRO
           </span>
         </button>
         <button 
@@ -6449,6 +6489,26 @@ export default function App() {
   const [activeLearningStep, setActiveLearningStep] = useState<number>(0);
   const [isGeneratingAllExamples, setIsGeneratingAllExamples] = useState<boolean>(false);
 
+  // Detect viral referral ?ref= links automatically and greet referred visitors with bonus tokens
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const ref = params.get('ref')?.trim();
+      if (ref) {
+        const storageKey = `reelify_ref_greeted_${ref}`;
+        if (!sessionStorage.getItem(storageKey)) {
+          sessionStorage.setItem(storageKey, '1');
+          setSaveBannerMessage(
+            `¡Invitación VIP de @${ref.slice(0, 20)} activada! Regístrate gratis para reclamar +62,500 tokens y acceso a whop.com/@saulmente.`
+          );
+          setTimeout(() => setSaveBannerMessage(null), 6500);
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
   // Free Business Registration State (Directed to https://whop.com/@saulmente)
   const [localRegistrations, setLocalRegistrations] = useState<FreeBusinessRegistration[]>(() =>
     loadLocalRegistrations()
@@ -10051,7 +10111,13 @@ export default function App() {
             <span>Projects</span>
             <ChevronRight className="w-4 h-4" />
             <span className="text-slate-900 font-medium capitalize">
-              {activeTab === 'subscriptions' ? 'Mis Suscripciones & Tokens' : activeTab}
+              {activeTab === 'subscriptions'
+                ? 'Mis Suscripciones & Tokens'
+                : activeTab === 'autopilot'
+                ? 'Piloto Automático de Ingresos'
+                : activeTab === 'avatars'
+                ? 'Estudio de Avatares IA + Voz & Comparativa'
+                : activeTab}
             </span>
             {activeTab === 'dashboard' && selectedFolder !== 'all' && (
               <>
@@ -10122,7 +10188,7 @@ export default function App() {
                   ? 'bg-rose-600 text-white'
                   : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
               }`}
-              title="Live Voice Director (gemini-3.8-live)"
+              title="Live Voice Director (Gemini 4 Live)"
             >
               {isVoiceActive ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5 text-indigo-600" />}
               {isVoiceActive ? 'Stop Voice Director' : 'Voice Director'}
@@ -10222,6 +10288,22 @@ export default function App() {
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>{showInlineRegForm ? 'Ocultar Registro Rápido' : '+ Registro Gratis Rápido'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('avatars')}
+                  className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-fuchsia-600 to-indigo-600 hover:from-fuchsia-500 hover:to-indigo-500 text-white text-xs font-extrabold flex items-center gap-1.5 whitespace-nowrap shadow-sm cursor-pointer"
+                >
+                  <UserCheck className="w-3.5 h-3.5 text-cyan-200" />
+                  <span>Avatares IA + Voz + Comparativa</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('autopilot')}
+                  className="px-3.5 py-2 rounded-xl bg-slate-950 hover:bg-slate-800 text-cyan-300 border border-cyan-400 text-xs font-extrabold flex items-center gap-1.5 whitespace-nowrap shadow-sm cursor-pointer"
+                >
+                  <TrendingUp className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>Ingresos Mensuales Automáticos</span>
                 </button>
                 <button
                   type="button"
@@ -10426,7 +10508,65 @@ export default function App() {
             )}
           </div>
 
-          {activeTab === 'subscriptions' ? (
+          {activeTab === 'avatars' ? (
+            <AvatarStudioPro
+              onOpenAutopilotPlans={() => setActiveTab('autopilot')}
+              onSaveAvatarToLibrary={async (payload: SavedAvatarVideoPayload) => {
+                const estSeconds = Math.max(8, Math.min(45, Math.round(payload.script.trim().split(/\s+/).length / 2.4)));
+                const durationStr = `${estSeconds}s`;
+                const avatarScene: SceneItem = {
+                  description: payload.script,
+                  duration: durationStr,
+                  imageUrl: payload.avatarImageUrl,
+                  scene3dPreset: 'station',
+                  overlayText: payload.title,
+                  transition: 'dissolve',
+                  transitionDurationSec: 0.7,
+                };
+                const avatarProj: VideoProject = {
+                  id: `avatar-proj-${Date.now()}`,
+                  userId: user?.uid || 'guest',
+                  title: payload.title,
+                  prompt: payload.script,
+                  folder: 'Avatares IA & Voz',
+                  scene3dPreset: 'station',
+                  images: [payload.avatarImageUrl],
+                  referenceImage: payload.avatarImageUrl,
+                  script: payload.script,
+                  scenes: [avatarScene],
+                  status: 'completed',
+                  aspectRatio: payload.aspectRatio,
+                  duration: durationStr,
+                  ...(payload.videoBlobUrl
+                    ? { videoData: payload.videoBlobUrl, mimeType: 'video/webm' }
+                    : {}),
+                  createdAt: { seconds: Math.floor(Date.now() / 1000) },
+                };
+                await persistVideoProject(avatarProj);
+                setActiveStudioProject(avatarProj);
+                setDraftScenes((prev) => [...prev, avatarScene]);
+                setSaveBannerMessage(
+                  `Avatar IA "${payload.title}" (${payload.avatarName}) guardado en tu biblioteca y agregado a Multi-Escenas.`
+                );
+                setTimeout(() => setSaveBannerMessage(null), 5000);
+              }}
+            />
+          ) : activeTab === 'autopilot' ? (
+            <AutopilotRevenueHub
+              whopUrl={WHOP_TARGET_URL}
+              maskedPayPalEmail={maskPayPalEmail(subscriptionPrefs.merchantPayPalEmail)}
+              userEmail={user?.email || null}
+              subscribersCount={registrations.length + subscriptions.length}
+              onOpenOneTimeTokensModal={() => setIsSubscriptionModalOpen(true)}
+              onLaunchVideoFromPrompt={(videoPromptText, hookTitle) => {
+                setQuickPrompt(videoPromptText);
+                setPrompt(videoPromptText);
+                if (hookTitle) setProjectTitle(hookTitle.slice(0, 60));
+                setActiveTab('dashboard');
+                handleViralExpressCreate('reel-ventas', videoPromptText);
+              }}
+            />
+          ) : activeTab === 'subscriptions' ? (
             <SubscriptionPreferencesAndCreditsPanel
               tokenCreditsBalance={tokenCreditsBalance}
               preferences={subscriptionPrefs}
